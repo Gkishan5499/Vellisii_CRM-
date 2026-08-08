@@ -63,8 +63,10 @@ async function startServer() {
   app.use(notFound);
   app.use(errorHandler);
 
-  const PORT = 3000;
-  server.listen(PORT, '0.0.0.0', () => {
+  const PORT = parseInt(process.env.PORT || '3000', 10);
+  const HOST = process.env.HOST || '0.0.0.0';
+
+  server.listen(PORT, HOST, () => {
     console.log(`🚀 Vellisii Portal Backend & Frontend running smoothly on port ${PORT}`);
     console.log(`🌐 Swagger documentation live at http://localhost:${PORT}/api/docs`);
   });
