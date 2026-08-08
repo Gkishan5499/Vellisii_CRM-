@@ -1,0 +1,37 @@
+import { Repository } from './baseRepository';
+
+export const userRepository = new Repository('User');
+export const studentRepository = new Repository('Student');
+export const employeeRepository = new Repository('Employee');
+export const teacherRepository = new Repository('Teacher');
+export const managerRepository = new Repository('Manager');
+export const courseRepository = new Repository('Course');
+export const subjectRepository = new Repository('Subject');
+export const moduleRepository = new Repository('Module');
+export const lessonRepository = new Repository('Lesson');
+export const lectureRepository = new Repository('Lecture');
+export const batchRepository = new Repository('Batch');
+export const enrollmentRepository = new Repository('Enrollment');
+export const attendanceRepository = new Repository('Attendance');
+export const attendanceRequestRepository = new Repository('AttendanceRequest');
+export const assignmentRepository = new Repository('Assignment');
+export const submissionRepository = new Repository('Submission');
+export const doubtRepository = new Repository('Doubt');
+export const replyRepository = new Repository('Reply');
+export const notificationRepository = new Repository('Notification');
+export const financeRepository = new Repository('Finance');
+export const expenseRepository = new Repository('Expense');
+export const incomeRepository = new Repository('Income');
+export const invoiceRepository = new Repository('Invoice');
+export const paymentRepository = new Repository('Payment');
+export const salaryRepository = new Repository('Salary');
+export const leaveRepository = new Repository('Leave');
+export const departmentRepository = new Repository('Department');
+export const documentRepository = new Repository('Document');
+export const settingsRepository = new Repository('Settings');
+export const customerRepository = new Repository('Customer');
+export const appointmentRepository = new Repository('Appointment');
+export const emailLogRepository = new Repository('EmailLog');
+export const whatsAppLogRepository = new Repository('WhatsAppLog');
+export const announcementRepository = new Repository('Announcement');
+

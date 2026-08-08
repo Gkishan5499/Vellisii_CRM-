@@ -1,0 +1,6 @@
+{
+  "name": "Villissi CRM",
+  "description": "A modern, enterprise-grade Educational CRM with advanced analytics, student and course management, attendance tracking, and finance portals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
