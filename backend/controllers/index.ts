@@ -71,6 +71,18 @@ export const authController = {
     if (!req.user) throw new AppError('Authentication context missing.', 401);
     const profile = await authService.getProfile(req.user.userId);
     res.status(200).json({ status: 'success', data: { profile } });
+  }),
+
+  forgotPassword: asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.body;
+    const result = await authService.requestPasswordReset(email);
+    res.status(200).json({ status: 'success', message: result.message, demoOtp: result.demoOtp });
+  }),
+
+  resetPassword: asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp, newPassword } = req.body;
+    const result = await authService.resetPasswordWithOtp(email, otp, newPassword);
+    res.status(200).json({ status: 'success', message: result.message });
   })
 };
 

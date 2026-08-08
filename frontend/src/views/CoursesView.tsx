@@ -107,7 +107,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
               activeTab === 'courses' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Course Programs ({courses.length})
+            Course Programs ({(courses || []).length})
           </button>
           <button
             onClick={() => setActiveTab('batches')}
@@ -115,7 +115,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
               activeTab === 'batches' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Academic Batches ({batches.length})
+            Academic Batches ({(batches || []).length})
           </button>
         </div>
 
@@ -141,55 +141,58 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
       {activeTab === 'courses' ? (
         /* Course Cards Section */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 text-xs">
-          {courses.map((crs) => (
-            <div key={crs.id} className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
-              <div>
-                <img
-                  src={crs.image}
-                  alt={crs.name}
-                  referrerPolicy="no-referrer"
-                  className="h-40 w-full object-cover border-b border-slate-100"
-                />
-                <div className="p-5 space-y-3.5">
-                  <div className="flex justify-between items-center">
-                    <span className="font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{crs.code}</span>
-                    <span className="text-slate-400 font-medium flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {crs.duration}</span>
-                  </div>
-
-                  <h3 className="font-bold text-sm text-slate-800 leading-tight">{crs.name}</h3>
-                  <p className="text-slate-500 leading-relaxed line-clamp-2">{crs.description}</p>
-
-                  <div className="border-t border-slate-100 pt-3.5">
-                    <h5 className="font-bold text-slate-400 uppercase tracking-wider text-[9px] mb-2">Subjects included</h5>
-                    <div className="flex flex-wrap gap-1.5">
-                      {crs.subjects.map((sub, idx) => (
-                        <span key={idx} className="bg-slate-50 text-slate-600 border border-slate-100 px-2 py-0.5 rounded font-medium">
-                          {sub}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Course Footer metrics */}
-              <div className="bg-slate-50 px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
+          {(courses || []).map((crs) => {
+            const courseSubjects = crs.subjects || (crs.modules ? crs.modules.map((m) => m.title || 'Module') : null) || ['General Track', 'Core Curriculum'];
+            return (
+              <div key={crs.id} className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
                 <div>
-                  <span className="text-[10px] text-slate-400">Tuition Fees</span>
-                  <p className="font-bold text-slate-800 text-sm">₹{crs.fees.toLocaleString()}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400">Syllabus Progress</span>
-                  <div className="flex items-center gap-1.5 mt-0.5 justify-end">
-                    <div className="w-12 bg-slate-200 h-1 rounded-full overflow-hidden">
-                      <div className="bg-blue-600 h-full rounded-full" style={{ width: `${crs.progress}%` }} />
+                  <img
+                    src={crs.image || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=400'}
+                    alt={crs.name}
+                    referrerPolicy="no-referrer"
+                    className="h-40 w-full object-cover border-b border-slate-100"
+                  />
+                  <div className="p-5 space-y-3.5">
+                    <div className="flex justify-between items-center">
+                      <span className="font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{crs.code}</span>
+                      <span className="text-slate-400 font-medium flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {crs.duration || '6 Months'}</span>
                     </div>
-                    <span className="font-bold text-slate-700">{crs.progress}%</span>
+
+                    <h3 className="font-bold text-sm text-slate-800 leading-tight">{crs.name}</h3>
+                    <p className="text-slate-500 leading-relaxed line-clamp-2">{crs.description}</p>
+
+                    <div className="border-t border-slate-100 pt-3.5">
+                      <h5 className="font-bold text-slate-400 uppercase tracking-wider text-[9px] mb-2">Subjects included</h5>
+                      <div className="flex flex-wrap gap-1.5">
+                        {courseSubjects.map((sub, idx) => (
+                          <span key={idx} className="bg-slate-50 text-slate-600 border border-slate-100 px-2 py-0.5 rounded font-medium">
+                            {sub}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Course Footer metrics */}
+                <div className="bg-slate-50 px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] text-slate-400">Tuition Fees</span>
+                    <p className="font-bold text-slate-800 text-sm">₹{(crs.fees || 0).toLocaleString()}</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-slate-400">Syllabus Progress</span>
+                    <div className="flex items-center gap-1.5 mt-0.5 justify-end">
+                      <div className="w-12 bg-slate-200 h-1 rounded-full overflow-hidden">
+                        <div className="bg-blue-600 h-full rounded-full" style={{ width: `${crs.progress || 0}%` }} />
+                      </div>
+                      <span className="font-bold text-slate-700">{crs.progress || 0}%</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         /* Batches Table Section */
@@ -207,8 +210,8 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {batches.map((bat) => {
-                  const course = courses.find((c) => c.id === bat.courseId);
+                {(batches || []).map((bat) => {
+                  const course = (courses || []).find((c) => c.id === bat.courseId);
                   return (
                     <tr key={bat.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="p-4 font-bold text-slate-800">{bat.name}</td>
@@ -329,7 +332,7 @@ export const CoursesView: React.FC<CoursesViewProps> = ({
                   onChange={(e) => setBCourseId(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 outline-none"
                 >
-                  {courses.map((c) => (
+                  {(courses || []).map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>

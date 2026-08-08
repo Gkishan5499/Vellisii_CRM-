@@ -27,6 +27,8 @@ router.post('/auth/login/admin', loginValidator, validateRequest, authController
 router.post('/auth/login/student', loginValidator, validateRequest, authController.loginStudent);
 router.post('/auth/login/employee', loginValidator, validateRequest, authController.loginEmployee);
 router.post('/auth/logout', authController.logout);
+router.post('/auth/forgot-password', authController.forgotPassword);
+router.post('/auth/reset-password', authController.resetPassword);
 router.get('/auth/profile', authMiddleware, authController.getProfile);
 
 // ==================================================

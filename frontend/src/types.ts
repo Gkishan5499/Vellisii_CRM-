@@ -48,13 +48,15 @@ export interface Course {
   name: string;
   code: string;
   description: string;
-  subjects: string[];
-  teachers: string[];
-  duration: string;
-  fees: number;
-  batchesCount: number;
-  progress: number;
-  image: string;
+  subjects?: string[];
+  teachers?: string[];
+  duration?: string;
+  fees?: number;
+  batchesCount?: number;
+  progress?: number;
+  image?: string;
+  category?: string;
+  modules?: Array<{ title?: string; lessons?: number }>;
 }
 
 export interface Batch {

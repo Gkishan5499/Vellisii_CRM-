@@ -344,9 +344,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 shrink-0">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="bg-blue-600 text-white p-2 rounded-xl flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
-            <LogoIcon className="h-5 w-5" />
-          </div>
+          <img 
+            src="/logo.jpeg" 
+            alt="Vellisii Logo" 
+            className="h-9 w-9 rounded-xl object-cover shrink-0 shadow-sm border border-slate-100 p-0.5 bg-slate-50"
+          />
           {!isCollapsed && (
             <motion.div
               initial={{ opacity: 0, x: -10 }}
