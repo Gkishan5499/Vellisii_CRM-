@@ -142,6 +142,9 @@ export interface Lecture {
 
 export interface InvoiceItem {
   description: string;
+  duration?: string;
+  hsnSac?: string;
+  qty?: number;
   hours?: number;
   rate?: number;
   price: number;
@@ -157,13 +160,21 @@ export interface Invoice {
   clientAddress?: string;
   clientEmail?: string;
   clientPhone?: string;
+  clientGstin?: string;
+  placeOfSupply?: string;
+  reverseCharge?: string;
   date: string;
   dueDate: string;
   subtotal?: number;
   taxRate?: number;
   taxAmount?: number;
   amount: number;
-  status: 'Paid' | 'Pending' | 'Overdue';
+  status: 'Paid' | 'Pending' | 'Overdue' | 'Partially Paid';
+  amountPaid?: number;
+  balanceAmount?: number;
+  paymentMethod?: string;
+  paymentDate?: string;
+  receiptNumber?: string;
   items: InvoiceItem[];
   logoUrl?: string;
   fromAddress?: string;
@@ -275,5 +286,34 @@ export interface Announcement {
   isPinned: boolean;
   postedBy: string;
   createdAt: string;
+}
+
+export interface Certificate {
+  id: string;
+  certificateNumber: string;
+  studentId: string;
+  studentName: string;
+  studentRollNumber: string;
+  studentEmail?: string;
+  courseId?: string;
+  courseName: string;
+  batchId?: string;
+  batchName?: string;
+  completionDate: string;
+  issueDate: string;
+  grade: string; // e.g. "Distinction (Grade A+)", "Outstanding", "First Class"
+  status: 'Issued' | 'Pending' | 'Revoked';
+  instructorName: string;
+  instructorTitle: string;
+  directorName: string;
+  directorTitle: string;
+  institutionName: string;
+  registrationNumber?: string;
+  verificationCode: string;
+  description?: string;
+  issuedBy?: string;
+  certificateTitle?: string;
+  certificateSubtitle?: string;
+  footerMotto?: string;
 }
 

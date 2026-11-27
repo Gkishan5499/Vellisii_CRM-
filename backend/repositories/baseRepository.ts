@@ -8,7 +8,8 @@ import { INITIAL_STUDENTS } from '../../frontend/src/data/sampleData';
 // Let's hold local state for fallback operations
 export const inMemoryDb: { [key: string]: any[] } = {
   User: [
-    { id: 'usr-1', name: 'Kishan Kumar', email: 'kishan143ch@gmail.com', role: 'Super Admin', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' },
+    { id: 'usr-super', name: 'Vellisii Super Admin', email: 'vellisiiofficial@gmail.com', role: 'Super Admin', department: 'Management', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' },
+    { id: 'usr-1', name: 'Kishan Kumar', email: 'kishan143ch@gmail.com', role: 'Super Admin', department: 'Management', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150' },
     { id: 'usr-2', name: 'Sarah Jenkins', email: 'sarah.j@villissi.edu', role: 'Student', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150' },
     { id: 'usr-3', name: 'Prof. Helen Clark', email: 'helen.clark@villissi.edu', role: 'Teacher', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150' },
     { id: 'usr-4', name: 'Janice Henderson', email: 'janice.h@villissi.edu', role: 'Employee', isEmailVerified: true, avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150' },

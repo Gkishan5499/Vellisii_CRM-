@@ -29,9 +29,10 @@ import { UserRolesView, UserAccount } from './views/UserRolesView';
 import { EmailView } from './views/EmailView';
 import { WhatsAppView } from './views/WhatsAppView';
 import { AnnouncementsView } from './views/AnnouncementsView';
+import { CertificatesView } from './views/CertificatesView';
 
 // Interfaces & Datasets
-import { Student, Course, Batch, Teacher, Employee, Lecture, Invoice, NotificationAnnouncement, AttendanceCorrection, Customer, Appointment, EmailLog, WhatsAppLog, Announcement, LeaveRequest, DailyWorkNote } from './types';
+import { Student, Course, Batch, Teacher, Employee, Lecture, Invoice, NotificationAnnouncement, AttendanceCorrection, Customer, Appointment, EmailLog, WhatsAppLog, Announcement, LeaveRequest, DailyWorkNote, Certificate } from './types';
 import {
   INITIAL_STUDENTS,
   INITIAL_COURSES,
@@ -48,12 +49,19 @@ import {
   INITIAL_APPOINTMENTS,
   INITIAL_EMAIL_LOGS,
   INITIAL_WHATSAPP_LOGS,
-  INITIAL_ANNOUNCEMENTS
+  INITIAL_ANNOUNCEMENTS,
+  INITIAL_CERTIFICATES
 } from './data/sampleData';
 import { api } from './services/api';
 
 function AppContent() {
-  const initialUser = JSON.parse(localStorage.getItem('user') || 'null');
+  let initialUser = JSON.parse(localStorage.getItem('user') || 'null');
+  if (initialUser && (initialUser.email?.toLowerCase() === 'vellisiiofficial@gmail.com' || initialUser.email?.toLowerCase() === 'kishan143ch@gmail.com')) {
+    initialUser.role = 'Super Admin';
+    try {
+      localStorage.setItem('user', JSON.stringify(initialUser));
+    } catch (e) {}
+  }
   const initialToken = localStorage.getItem('token');
   const getViewFromPath = (path: string, role: string | null) => {
     const cleanPath = path.replace(/\/$/, ''); // Remove trailing slash
@@ -379,6 +387,39 @@ function AppContent() {
     } catch (e) {
       console.warn('API sync warning:', e);
     }
+  };
+
+  const [certificates, setCertificates] = useState<Certificate[]>(() => {
+    try {
+      const saved = localStorage.getItem('vellisii_certificates');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse saved certificates:', e);
+    }
+    return INITIAL_CERTIFICATES;
+  });
+
+  const handleAddCertificate = (newCert: Certificate) => {
+    setCertificates((prev) => {
+      const updated = [newCert, ...prev];
+      try {
+        localStorage.setItem('vellisii_certificates', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  };
+
+  const handleUpdateCertificate = (updatedCert: Certificate) => {
+    setCertificates((prev) => {
+      const updated = prev.map((c) => (c.id === updatedCert.id ? updatedCert : c));
+      try {
+        localStorage.setItem('vellisii_certificates', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
   };
 
   const handleTogglePinAnnouncement = async (id: string) => {
@@ -1145,18 +1186,25 @@ function AppContent() {
         <ToastContainer toasts={toasts} removeToast={removeToast} />
         <LoginView
           onLoginSuccess={(user, token) => {
+            const effectiveRole =
+              user.email?.toLowerCase() === 'vellisiiofficial@gmail.com' ||
+              user.email?.toLowerCase() === 'kishan143ch@gmail.com'
+                ? 'Super Admin'
+                : user.role;
+            const updatedUser = { ...user, role: effectiveRole };
+
             localStorage.setItem('token', token);
-            localStorage.setItem('user', JSON.stringify(user));
-            setCurrentUser(user);
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+            setCurrentUser(updatedUser);
             setToken(token);
-            setCurrentRole(user.role);
+            setCurrentRole(effectiveRole);
 
             // Auto route based on role
-            if (user.role === 'Student') {
+            if (effectiveRole === 'Student') {
               navigateTo('student-portal');
-            } else if (user.role === 'Teacher') {
+            } else if (effectiveRole === 'Teacher') {
               navigateTo('teacher-portal');
-            } else if (user.role === 'Employee') {
+            } else if (effectiveRole === 'Employee') {
               navigateTo('employee-portal');
             } else {
               navigateTo('dashboard');
@@ -1260,7 +1308,7 @@ function AppContent() {
             />
           )}
 
-          {(currentView === 'students' || currentView === 'student-management' || currentView === 'certificates') && (
+          {(currentView === 'students' || currentView === 'student-management') && (
             <StudentManagementView
               students={students}
               courses={courses}
@@ -1271,6 +1319,20 @@ function AppContent() {
               onAddStudentTimeline={handleAddStudentTimeline}
               onUploadStudentDocument={handleUploadStudentDocument}
               onMarkAttendance={handleMarkAttendance}
+              showToast={showToast}
+            />
+          )}
+
+          {currentView === 'certificates' && (
+            <CertificatesView
+              students={students}
+              courses={courses}
+              batches={batches}
+              currentUser={currentUser}
+              currentRole={currentUser?.role || currentRole}
+              certificates={certificates}
+              onAddCertificate={handleAddCertificate}
+              onUpdateCertificate={handleUpdateCertificate}
               showToast={showToast}
             />
           )}
@@ -1398,6 +1460,8 @@ function AppContent() {
               customers={customers}
               employees={employees}
               teachers={teachers}
+              currentUser={currentUser}
+              currentRole={currentUser?.role || currentRole}
               onAddInvoice={handleAddInvoice}
               onRecordPayment={handleRecordPayment}
               onDeleteInvoice={handleDeleteInvoice}

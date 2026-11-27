@@ -21,14 +21,85 @@ export const authController = {
   }),
 
   login: asyncHandler(async (req: Request, res: Response) => {
-    const { email, password } = req.body;
-    const { user, accessToken, refreshToken } = await authService.login(email, password);
+    const { email, password, otp, trustedDeviceToken } = req.body;
 
-    // Set cookies
+    // If OTP is provided, verify it, generate 30-day trust token, and complete login
+    if (otp) {
+      const { user, accessToken, refreshToken, trustedDeviceToken: newTrustedDeviceToken } = await authService.verifyLoginOtp(email, otp);
+      res.cookie('accessToken', accessToken, { httpOnly: true, secure: true, sameSite: 'none' });
+      res.cookie('refreshToken', refreshToken, { httpOnly: true, secure: true, sameSite: 'none' });
+      return res.status(200).json({
+        status: 'success',
+        data: { user, accessToken, refreshToken },
+        trustedDeviceToken: newTrustedDeviceToken,
+        trustedDeviceActive: true,
+        message: 'Email verified! This device is now trusted for 30 days.'
+      });
+    }
+
+    // 1. Verify credentials first
+    const user = await authService.validateCredentials(email, password);
+
+    // 2. Check if device or user is trusted within 30-day window
+    const isTrusted = await authService.isDeviceTrusted(email, trustedDeviceToken, user);
+    if (isTrusted) {
+      const { accessToken, refreshToken, newTrustedDeviceToken } = await authService.issueTokensForTrustedLogin(user);
+      res.cookie('accessToken', accessToken, { httpOnly: true, secure: true, sameSite: 'none' });
+      res.cookie('refreshToken', refreshToken, { httpOnly: true, secure: true, sameSite: 'none' });
+      return res.status(200).json({
+        status: 'success',
+        requiresOtp: false,
+        data: { user, accessToken, refreshToken },
+        trustedDeviceToken: newTrustedDeviceToken,
+        trustedDeviceActive: true,
+        message: `Welcome back, ${user.name}! 30-day trusted session active.`
+      });
+    }
+
+    // 3. If OTP is not provided and not trusted, authenticate credentials and send OTP to user's email
+    const result = await authService.requestLoginOtp(email, password);
+    res.status(200).json({
+      status: 'success',
+      requiresOtp: true,
+      email: result.email,
+      message: result.message
+    });
+  }),
+
+  requestLoginOtp: asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    const result = await authService.requestLoginOtp(email, password);
+    res.status(200).json({
+      status: 'success',
+      requiresOtp: true,
+      email: result.email,
+      message: result.message
+    });
+  }),
+
+  verifyLoginOtp: asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    const { user, accessToken, refreshToken, trustedDeviceToken } = await authService.verifyLoginOtp(email, otp);
+
     res.cookie('accessToken', accessToken, { httpOnly: true, secure: true, sameSite: 'none' });
     res.cookie('refreshToken', refreshToken, { httpOnly: true, secure: true, sameSite: 'none' });
 
-    res.status(200).json({ status: 'success', data: { user, accessToken, refreshToken } });
+    res.status(200).json({
+      status: 'success',
+      data: { user, accessToken, refreshToken },
+      trustedDeviceToken,
+      trustedDeviceActive: true,
+      message: 'Email verified! This device is now trusted for 30 days.'
+    });
+  }),
+
+  resendLoginOtp: asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.body;
+    const result = await authService.requestLoginOtp(email);
+    res.status(200).json({
+      status: 'success',
+      message: result.message
+    });
   }),
 
   loginAdmin: asyncHandler(async (req: Request, res: Response) => {
@@ -285,6 +356,10 @@ export const feesController = {
   deleteInvoice: asyncHandler(async (req: Request, res: Response) => {
     await feesService.deleteInvoice(req.params.id);
     res.status(200).json({ status: 'success', message: 'Invoice deleted successfully' });
+  }),
+  shareInvoice: asyncHandler(async (req: Request, res: Response) => {
+    const result = await feesService.shareInvoice(req.params.id, req.body, (req as any).user);
+    res.status(200).json({ status: 'success', data: result });
   })
 };
 

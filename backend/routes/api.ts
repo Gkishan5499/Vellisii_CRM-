@@ -10,9 +10,10 @@ import { teacherPortalController, studentPortalController } from '../controllers
 import { authMiddleware } from '../middleware/auth';
 import { restrictTo } from '../middleware/roles';
 import { 
-  registerValidator, loginValidator, studentValidator, 
+  registerValidator, loginValidator, verifyLoginOtpValidator, studentValidator, 
   courseValidator, lectureValidator, doubtValidator, notificationValidator 
 } from '../validators';
+import { body } from 'express-validator';
 import { validateRequest } from '../middleware/validation';
 import { upload } from '../middleware/upload';
 
@@ -23,6 +24,9 @@ const router = Router();
 // ==================================================
 router.post('/auth/register', registerValidator, validateRequest, authController.register);
 router.post('/auth/login', loginValidator, validateRequest, authController.login);
+router.post('/auth/login/request-otp', loginValidator, validateRequest, authController.requestLoginOtp);
+router.post('/auth/login/verify-otp', verifyLoginOtpValidator, validateRequest, authController.verifyLoginOtp);
+router.post('/auth/login/resend-otp', [body('email').isEmail().withMessage('Valid email required')], validateRequest, authController.resendLoginOtp);
 router.post('/auth/login/admin', loginValidator, validateRequest, authController.loginAdmin);
 router.post('/auth/login/student', loginValidator, validateRequest, authController.loginStudent);
 router.post('/auth/login/employee', loginValidator, validateRequest, authController.loginEmployee);
@@ -220,6 +224,18 @@ router.delete(
   authMiddleware,
   restrictTo('Super Admin', 'Admin', 'Manager'),
   feesController.deleteInvoice
+);
+router.post(
+  '/fees/invoices/:id/share',
+  authMiddleware,
+  restrictTo('Super Admin', 'Admin', 'Manager'),
+  feesController.shareInvoice
+);
+router.post(
+  '/fees/invoices/share',
+  authMiddleware,
+  restrictTo('Super Admin', 'Admin', 'Manager'),
+  feesController.shareInvoice
 );
 
 // ==================================================

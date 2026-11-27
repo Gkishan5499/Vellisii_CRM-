@@ -5,50 +5,79 @@ let transporter: any = null;
 export const getMailTransporter = () => {
   if (transporter) return transporter;
 
-  const host = process.env.SMTP_HOST || 'smtp.resend.com';
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const port = parseInt(process.env.SMTP_PORT || '465', 10);
-  const user = process.env.SMTP_USER || 'resend';
-  const pass = process.env.SMTP_PASS || process.env.RESEND_API_KEY;
+  const user = process.env.SMTP_USER || process.env.GMAIL_USER || 'vellisiiacademy@gmail.com';
+  const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || process.env.RESEND_API_KEY;
 
   if (pass) {
-    transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465, // SSL for port 465
-      auth: {
-        user,
-        pass,
-      },
-    });
-    console.log(`✅ Resend SMTP Transporter configured (${host}:${port})`);
+    const isGmail =
+      process.env.SMTP_SERVICE === 'gmail' ||
+      host.toLowerCase().includes('gmail') ||
+      (user && user.toLowerCase().endsWith('@gmail.com'));
+
+    // Strip spaces if user pasted a 16-character Google App Password with spaces (e.g. "abcd efgh ijkl mnop")
+    const cleanedPass = pass.replace(/\s+/g, '');
+
+    if (isGmail) {
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user,
+          pass: cleanedPass,
+        },
+      });
+      console.log(`✅ Google SMTP Transporter configured (${user})`);
+    } else {
+      transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465, // SSL for port 465
+        auth: {
+          user,
+          pass: cleanedPass,
+        },
+      });
+      console.log(`✅ SMTP Transporter configured (${host}:${port})`);
+    }
   } else {
-    console.warn('⚠️ Resend SMTP credentials not specified. Set SMTP_PASS or RESEND_API_KEY in your environment.');
+    console.warn('⚠️ SMTP credentials not specified. Set SMTP_USER and SMTP_PASS (or GMAIL_APP_PASSWORD) in .env.');
   }
 
   return transporter;
 };
 
+export interface EmailAttachment {
+  filename: string;
+  content?: any;
+  path?: string;
+  encoding?: string;
+  contentType?: string;
+}
+
 export const sendMailNotification = async (
   to: string,
   subject: string,
   text: string,
-  html?: string
+  html?: string,
+  attachments?: EmailAttachment[]
 ) => {
   try {
     const mailer = getMailTransporter();
-    const fromAddress = process.env.SMTP_FROM || process.env.RESEND_FROM || process.env.EMAIL_FROM || 'onboarding@resend.dev';
+    const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER || 'vellisiiacademy@gmail.com';
+    const defaultFrom = `"Vellisii Academy & Revive Salon" <${smtpUser}>`;
+    const rawFrom = process.env.SMTP_FROM || process.env.EMAIL_FROM || defaultFrom;
+    const fromAddress = rawFrom.replace(/\\"/g, '"');
 
     let recipient = to;
     let appendedNotice = '';
 
-    // Resend Sandbox Security Rule: onboarding@resend.dev can ONLY deliver to the account owner email (vellisiiacademy@gmail.com).
-    // Automatically redirect test emails to vellisiiacademy@gmail.com so delivery NEVER fails with Error 550!
+    // If using Resend sandbox test sender, redirect to account owner to prevent Error 550
     if (fromAddress.includes('onboarding@resend.dev') && to.toLowerCase() !== 'vellisiiacademy@gmail.com') {
       recipient = 'vellisiiacademy@gmail.com';
       appendedNotice = `<div style="background-color: #fffbeb; border: 1px solid #fcd34d; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-family: Arial, sans-serif; font-size: 13px; color: #92400e;">
         <strong>⚠️ Resend Sandbox Mode Notice:</strong> This email was addressed to <strong>${to}</strong>.<br/>
         Because Resend test sender (<em>onboarding@resend.dev</em>) restricts delivery to the Resend account owner, this message was safely delivered to <strong>vellisiiacademy@gmail.com</strong>.<br/>
-        <span style="font-size: 11px; color: #b45309;">(To send directly to external user emails, add & verify a custom domain at <a href="https://resend.com/domains" target="_blank">resend.com/domains</a>).</span>
       </div>`;
       console.log(`ℹ️ [Resend Sandbox Redirect]: Address '${to}' redirected to 'vellisiiacademy@gmail.com' for test delivery.`);
     }
@@ -56,14 +85,18 @@ export const sendMailNotification = async (
     const finalHtml = html ? `${appendedNotice}${html}` : `${appendedNotice}<p>${text.replace(/\n/g, '<br/>')}</p>`;
 
     if (mailer) {
-      const info = await mailer.sendMail({
+      const mailOptions: any = {
         from: fromAddress,
         to: recipient,
         subject: recipient !== to ? `[For: ${to}] ${subject}` : subject,
         text: recipient !== to ? `[Originally addressed to: ${to}]\n\n${text}` : text,
         html: finalHtml,
-      });
-      console.log('✉️ [Resend SMTP Email Dispatched Successfully]:', info);
+      };
+      if (attachments && attachments.length > 0) {
+        mailOptions.attachments = attachments;
+      }
+      const info = await mailer.sendMail(mailOptions);
+      console.log('✉️ [SMTP Email Dispatched Successfully]:', info);
       return true;
     } else {
       console.log('✉️ [Simulated Email Sent]:', {
@@ -71,11 +104,12 @@ export const sendMailNotification = async (
         to: recipient,
         subject,
         text,
+        attachmentsCount: attachments?.length || 0,
       });
       return true;
     }
   } catch (error: any) {
-    console.error('⚠️ Resend SMTP Email Delivery Error:', error?.message || error);
+    console.error('⚠️ SMTP Email Delivery Error:', error?.message || error);
     return false;
   }
 };

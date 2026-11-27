@@ -4,7 +4,7 @@ const BASE_URL = '/api';
 
 // Map frontend role to the correct user email for seamless authentication bypass
 const ROLE_EMAILS: { [key: string]: string } = {
-  'Super Admin': 'kishan143ch@gmail.com',
+  'Super Admin': 'vellisiiofficial@gmail.com',
   'Admin': 'admin@vellisii.edu',
   'Manager': 'manager@vellisii.edu',
   'Teacher': 'helen.clark@vellisii.edu',
@@ -312,6 +312,26 @@ export const api = {
   async deleteInvoice(id: string): Promise<any> {
     const res = await request(`/fees/invoices/${id}`, {
       method: 'DELETE'
+    });
+    return res.data;
+  },
+
+  async shareInvoice(shareData: {
+    invoiceId?: string;
+    recipientEmail?: string;
+    recipientName?: string;
+    sendToSelf?: boolean;
+    ccToSelf?: boolean;
+    subject?: string;
+    message?: string;
+    invoiceData?: any;
+    pdfBase64?: string;
+    docMode?: 'invoice' | 'receipt';
+  }): Promise<any> {
+    const endpoint = shareData.invoiceId ? `/fees/invoices/${shareData.invoiceId}/share` : '/fees/invoices/share';
+    const res = await request(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(shareData)
     });
     return res.data;
   },

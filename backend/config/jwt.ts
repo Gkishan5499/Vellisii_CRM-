@@ -25,3 +25,19 @@ export const verifyAccessToken = (token: string): UserTokenPayload => {
 export const verifyRefreshToken = (token: string): UserTokenPayload => {
   return jwt.verify(token, REFRESH_SECRET) as UserTokenPayload;
 };
+
+export const generateTrustedDeviceToken = (payload: { email: string; userId?: string }): string => {
+  return jwt.sign({ ...payload, type: 'trusted_device_30d' }, ACCESS_SECRET, { expiresIn: '30d' });
+};
+
+export const verifyTrustedDeviceToken = (token: string): { email: string; userId?: string; type: string } | null => {
+  try {
+    const decoded: any = jwt.verify(token, ACCESS_SECRET);
+    if (decoded && decoded.type === 'trusted_device_30d') {
+      return decoded;
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+};

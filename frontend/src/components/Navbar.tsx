@@ -287,10 +287,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <div className="px-3.5 py-2.5 border-b border-slate-100 mb-1">
                     <p className="text-xs font-bold text-slate-800">
-                      {currentUser ? currentUser.name : 'Kishan Kumar'}
+                      {currentUser ? currentUser.name : 'Vellisii Super Admin'}
                     </p>
                     <p className="text-[10px] text-slate-400 mt-0.5 truncate">
-                      {currentUser ? currentUser.email : 'kishan143ch@gmail.com'}
+                      {currentUser ? currentUser.email : 'vellisiiofficial@gmail.com'}
                     </p>
                   </div>
 

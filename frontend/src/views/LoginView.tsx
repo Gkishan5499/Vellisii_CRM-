@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight, KeyRound, Mail, Lock, CheckCircle2, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, ArrowRight, ArrowLeft, KeyRound, Mail, Lock, CheckCircle2, X, ShieldCheck, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface LoginViewProps {
@@ -13,6 +13,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Two-Step Email OTP Authentication State
+  const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
+  const [loginOtp, setLoginOtp] = useState('');
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const [otpCountdown, setOtpCountdown] = useState(0);
+
   // Forgot Password Modal State
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<'email' | 'otp'>('email');
@@ -23,21 +30,107 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
   const [isForgotLoading, setIsForgotLoading] = useState(false);
   const [demoOtpHint, setDemoOtpHint] = useState('');
 
-  // Quick credentials list for developer & client testing
-  const QUICK_CREDS = [
-    { label: 'Super Admin', email: 'kishan143ch@gmail.com', password: 'password', role: 'Super Admin' },
-    { label: 'Manager', email: 'janice.h@vellisii.edu', password: 'password', role: 'Manager' },
-    { label: 'Receptionist', email: 'receptionist@vellisii.edu', password: 'password', role: 'Receptionist' },
-    { label: 'Faculty', email: 'helen.clark@vellisii.edu', password: 'password', role: 'Teacher' },
-    { label: 'Student', email: 'sarah.j@vellisii.edu', password: 'password', role: 'Student' }
+  // Portal links configuration
+  interface PortalLink {
+    id: string;
+    label: string;
+    path: string;
+    badge: string;
+    roleHint: string;
+    placeholderEmail: string;
+  }
+
+  const PORTAL_LINKS: PortalLink[] = [
+    {
+      id: 'super-admin',
+      label: 'Super Admin',
+      path: '/login',
+      badge: 'Enterprise CRM',
+      roleHint: 'Super Administrator',
+      placeholderEmail: 'hisalim.ux@gmail.com'
+    },
+    {
+      id: 'manager',
+      label: 'Manager',
+      path: '/login/admin',
+      badge: 'Management Portal',
+      roleHint: 'Branch Manager',
+      placeholderEmail: 'manager@vellisii.com'
+    },
+    {
+      id: 'receptionist',
+      label: 'Receptionist',
+      path: '/login/employee',
+      badge: 'Front Desk & Staff',
+      roleHint: 'Front Desk & Staff',
+      placeholderEmail: 'receptionist@vellisii.com'
+    },
+    {
+      id: 'faculty',
+      label: 'Faculty',
+      path: '/login/teacher',
+      badge: 'Faculty Portal',
+      roleHint: 'Academic Faculty',
+      placeholderEmail: 'faculty@vellisii.com'
+    },
+    {
+      id: 'student',
+      label: 'Student',
+      path: '/login/student',
+      badge: 'Student Portal',
+      roleHint: 'Academy Student',
+      placeholderEmail: 'student@vellisii.com'
+    }
   ];
 
-  // Keep URL clean as /login
-  React.useEffect(() => {
-    if (window.location.pathname !== '/login') {
-      window.history.replaceState(null, '', '/login');
-    }
+  // Detect initial portal from URL path
+  const getInitialPortal = (): PortalLink => {
+    if (typeof window === 'undefined') return PORTAL_LINKS[0];
+    const cleanPath = window.location.pathname.replace(/\/$/, '') || '/login';
+    const found = PORTAL_LINKS.find((p) => p.path === cleanPath);
+    return found || PORTAL_LINKS[0];
+  };
+
+  const [activePortalId, setActivePortalId] = useState<string>(() => getInitialPortal().id);
+  const currentPortal = PORTAL_LINKS.find((p) => p.id === activePortalId) || PORTAL_LINKS[0];
+
+  // Listen to browser forward/back navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const cleanPath = window.location.pathname.replace(/\/$/, '') || '/login';
+      const found = PORTAL_LINKS.find((p) => p.path === cleanPath);
+      if (found) {
+        setActivePortalId(found.id);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Handle switching portal login URL without auto-filling credentials
+  const handleSelectPortal = (portal: PortalLink) => {
+    setActivePortalId(portal.id);
+    // User requested: keep email and password blank so user/admin enters them manually
+    setEmail('');
+    setPassword('');
+    setLoginOtp('');
+    setLoginStep('credentials');
+    window.history.pushState(null, '', portal.path);
+    showToast('Portal Switched', `Active login link: ${portal.path}. Enter your credentials manually.`, 'info');
+  };
+
+  // Timer countdown for resending login OTP
+  useEffect(() => {
+    let timer: any = null;
+    if (otpCountdown > 0) {
+      timer = setInterval(() => {
+        setOtpCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [otpCountdown]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,13 +140,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
     }
 
     setIsLoading(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const savedTrustedDeviceToken = typeof window !== 'undefined'
+      ? localStorage.getItem(`vellisii_trusted_device_${cleanEmail}`)
+      : null;
+
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+          trustedDeviceToken: savedTrustedDeviceToken || undefined
+        })
       });
 
       let resData: any = {};
@@ -69,13 +171,96 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
         throw new Error(resData.message || 'Authentication failed. Please check your email and password.');
       }
 
-      showToast('Login Successful', `Welcome back, ${resData.data.user.name} [${resData.data.user.role}]!`, 'success');
-      onLoginSuccess(resData.data.user, resData.data.accessToken);
+      // Check if server requires OTP verification
+      if (resData.requiresOtp) {
+        setLoginStep('otp');
+        setLoginOtp('');
+        setOtpCountdown(60);
+        showToast('Verification Code Sent', resData.message || `A 6-digit code has been sent to ${email}.`, 'success');
+        return;
+      }
+
+      // If tokens returned directly (fallback/30-day trusted device bypass)
+      if (resData.data?.user) {
+        if (resData.trustedDeviceToken) {
+          localStorage.setItem(`vellisii_trusted_device_${cleanEmail}`, resData.trustedDeviceToken);
+        }
+        showToast('Login Successful', `Welcome back, ${resData.data.user.name}! 30-day trusted session active.`, 'success');
+        onLoginSuccess(resData.data.user, resData.data.accessToken);
+      }
     } catch (err: any) {
       console.error('Login Error:', err);
       showToast('Authentication Failed', err.message || 'Invalid email or password.', 'error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleVerifyLoginOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginOtp || loginOtp.trim().length !== 6) {
+      showToast('Validation Error', 'Please enter the complete 6-digit verification code.', 'error');
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      const response = await fetch('/api/auth/login/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, otp: loginOtp.trim() })
+      });
+
+      let resData: any = {};
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        resData = await response.json();
+      } else {
+        const text = await response.text();
+        resData = { message: text || `Server error (${response.status})` };
+      }
+
+      if (!response.ok) {
+        throw new Error(resData.message || 'Invalid or expired verification code.');
+      }
+
+      // Persist 30-day trusted device token
+      if (resData.trustedDeviceToken) {
+        localStorage.setItem(`vellisii_trusted_device_${cleanEmail}`, resData.trustedDeviceToken);
+      }
+
+      showToast('Device Verified (30 Days)', `Email verified! This device is now trusted for 30 days without daily OTP prompts.`, 'success');
+      onLoginSuccess(resData.data.user, resData.data.accessToken);
+    } catch (err: any) {
+      console.error('Verify Login OTP Error:', err);
+      showToast('Verification Failed', err.message || 'Invalid verification code.', 'error');
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleResendLoginOtp = async () => {
+    if (otpCountdown > 0 || isResendingOtp) return;
+    setIsResendingOtp(true);
+    try {
+      const response = await fetch('/api/auth/login/resend-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() })
+      });
+
+      const resData = await response.json();
+      if (!response.ok) {
+        throw new Error(resData.message || 'Failed to resend code.');
+      }
+
+      setOtpCountdown(60);
+      showToast('New Code Sent', resData.message || `A new verification code was sent to ${email}.`, 'success');
+    } catch (err: any) {
+      showToast('Resend Failed', err.message || 'Could not resend OTP.', 'error');
+    } finally {
+      setIsResendingOtp(false);
     }
   };
 
@@ -144,7 +329,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
       if (!response.ok) throw new Error(data.message || 'Failed to reset password.');
 
       showToast('Password Reset Successful', 'Your password has been updated. Signing in now...', 'success');
-      
+
       // Update form values
       setEmail(forgotEmail.trim());
       setPassword(newPassword);
@@ -170,17 +355,17 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
   return (
     <div className="min-h-screen w-full flex bg-slate-50 font-sans select-none overflow-hidden relative">
-      
+
       {/* LEFT SECTION: Vibrant Gradient Banner & Brand Feature Visual */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-gradient-to-br from-[#2b56f5] via-[#2d46e5] to-[#1a237e] text-white p-12 lg:p-16 flex-col justify-between overflow-hidden">
-        
+
         {/* Abstract Vector Line Pattern Overlay */}
         <div className="absolute inset-0 pointer-events-none opacity-25">
           <svg className="w-full h-full" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M-100 200 C150 100, 350 400, 600 200 C750 80, 850 350, 950 250" stroke="white" strokeWidth="1.5" />
             <path d="M-50 350 C200 200, 400 550, 650 350 C800 200, 900 500, 1000 400" stroke="white" strokeWidth="1.5" />
             <path d="M0 500 C250 350, 450 700, 700 500 C850 350, 950 650, 1050 550" stroke="white" strokeWidth="1.5" />
-            
+
             {/* Skewed Geometric Rectangles */}
             <g transform="translate(180, -40) rotate(-18) scale(1.3)">
               <rect x="50" y="50" width="400" height="600" rx="36" stroke="white" strokeWidth="1.2" fill="none" opacity="0.4" />
@@ -193,7 +378,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
         {/* Top Brand Icon / Logo */}
         <div className="relative z-10">
-          <motion.div 
+          <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.5 }}
@@ -242,9 +427,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
 
       {/* RIGHT SECTION: Minimalist Clean Sign In Form */}
       <div className="w-full lg:w-1/2 flex flex-col justify-center px-8 sm:px-16 lg:px-24 py-12 bg-white relative">
-        
+
         <div className="max-w-md w-full mx-auto space-y-8">
-          
+
           {/* Brand Logo Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -253,110 +438,240 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                 Vellisii<span className="text-blue-600">.</span>
               </h2>
             </div>
-            <span className="text-[10px] font-bold tracking-wider uppercase bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-full">
-              Enterprise CRM
+            <span className="text-[10px] font-bold tracking-wider uppercase bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-full transition-all">
+              {currentPortal.badge}
             </span>
           </div>
 
-          {/* Welcome Text */}
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-              Welcome Back!
-            </h1>
-          </div>
-
-          {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-6 pt-2">
-            
-            {/* Email Field */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-700 block">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="hisalim.ux@gmail.com"
-                className="w-full px-4 py-3 bg-slate-50/80 border-b-2 border-slate-200 focus:border-blue-600 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 rounded-t-lg"
-              />
-            </div>
-
-            {/* Password Field */}
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-semibold text-slate-700 block">
-                  Password
-                </label>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full px-4 py-3 pr-12 bg-slate-50/80 border-b-2 border-slate-200 focus:border-blue-600 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 rounded-t-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+          {/* Welcome Text or OTP Step Header */}
+          {loginStep === 'credentials' ? (
+            <div className="space-y-1">
+              <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
+                Welcome Back!
+              </h1>
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                <span>Login Link:</span>
+                <code className="px-2 py-0.5 rounded bg-slate-100 text-blue-600 font-mono font-semibold text-[11px] border border-slate-200">
+                  {currentPortal.path}
+                </code>
+                <span className="text-slate-300">•</span>
+                <span className="text-slate-600">{currentPortal.roleHint}</span>
               </div>
             </div>
-
-            {/* Primary Action Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3.5 bg-[#18181b] hover:bg-black text-white font-bold text-sm rounded-xl shadow-lg shadow-slate-900/10 hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-75"
-            >
-              {isLoading ? (
-                <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <span>Login Now</span>
-              )}
-            </button>
-
-            {/* Forget Password Link */}
-            <div className="text-center pt-2 text-xs text-slate-500 font-normal">
-              Forget password{' '}
+          ) : (
+            <div className="space-y-2 animate-in fade-in duration-200">
               <button
                 type="button"
-                onClick={handleOpenForgot}
-                className="font-bold text-slate-900 underline hover:text-blue-600 transition-colors cursor-pointer"
+                onClick={() => setLoginStep('credentials')}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
               >
-                Click here
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to sign in</span>
               </button>
+              <h1 className="text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                <span>Verify Your Email</span>
+                <ShieldCheck className="w-6 h-6 text-emerald-600 inline" />
+              </h1>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                A 6-digit verification code has been dispatched to:
+              </p>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-50 border border-blue-100 text-blue-700 font-bold text-xs font-mono">
+                <Mail className="w-3.5 h-3.5" />
+                <span>{email}</span>
+              </div>
+              <div className="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-800 font-medium mt-1">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span><strong>30-Day Device Trust:</strong> Once verified, this device will not require an OTP for the next 30 days.</span>
+              </div>
             </div>
+          )}
 
-          </form>
+          {/* STEP 1: Login Credentials Form */}
+          {loginStep === 'credentials' && (
+            <form onSubmit={handleSubmit} className="space-y-6 pt-2">
 
-          {/* Quick Demo Test Credentials Pills */}
-          <div className="pt-6 border-t border-slate-100 space-y-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block text-center">
-              Quick Fill Demo Credentials
-            </span>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {QUICK_CREDS.map((cred) => (
+              {/* Email Field */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 block">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={currentPortal.placeholderEmail}
+                  className="w-full px-4 py-3 bg-slate-50/80 border-b-2 border-slate-200 focus:border-blue-600 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 rounded-t-lg"
+                />
+              </div>
+
+              {/* Password Field */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    Password
+                  </label>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full px-4 py-3 pr-12 bg-slate-50/80 border-b-2 border-slate-200 focus:border-blue-600 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 rounded-t-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* 30-Day Trusted Device Badge if recognized */}
+              {email && typeof window !== 'undefined' && localStorage.getItem(`vellisii_trusted_device_${email.trim().toLowerCase()}`) && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50/80 border border-emerald-100 text-[11px] text-emerald-700 font-medium animate-in fade-in duration-150">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>30-Day Trusted Device Recognized • Quick login enabled</span>
+                </div>
+              )}
+
+              {/* Primary Action Button */}
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 bg-[#18181b] hover:bg-black text-white font-bold text-sm rounded-xl shadow-lg shadow-slate-900/10 hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-75"
+              >
+                {isLoading ? (
+                  <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <span>Login Now</span>
+                )}
+              </button>
+
+              {/* Forget Password Link */}
+              <div className="text-center pt-2 text-xs text-slate-500 font-normal">
+                Forget password{' '}
                 <button
-                  key={cred.label}
                   type="button"
-                  onClick={() => {
-                    setEmail(cred.email);
-                    setPassword(cred.password);
-                    showToast('Credentials Loaded', `Preset ${cred.label} (${cred.email}) ready.`, 'info');
-                  }}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all cursor-pointer"
+                  onClick={handleOpenForgot}
+                  className="font-bold text-slate-900 underline hover:text-blue-600 transition-colors cursor-pointer"
                 >
-                  ⚡ {cred.label}
+                  Click here
                 </button>
-              ))}
+              </div>
+
+            </form>
+          )}
+
+          {/* STEP 2: Two-Step Email OTP Verification Form */}
+          {loginStep === 'otp' && (
+            <form onSubmit={handleVerifyLoginOtp} className="space-y-6 pt-2 animate-in fade-in duration-200">
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label className="text-xs font-semibold text-slate-700 block">
+                    6-Digit Verification Code
+                  </label>
+                  <span className="text-[11px] text-slate-400 font-mono">
+                    {otpCountdown > 0 ? `Resend in ${otpCountdown}s` : 'Code active'}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  value={loginOtp}
+                  onChange={(e) => setLoginOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="••••••"
+                  className="w-full px-4 py-3.5 bg-slate-50/90 border-2 border-slate-200 focus:border-blue-600 text-center font-mono text-2xl tracking-[0.5em] font-extrabold text-slate-900 outline-none transition-all rounded-xl shadow-xs placeholder:text-slate-300"
+                />
+                <p className="text-[11px] text-slate-500 text-center pt-1">
+                  Please enter the code sent to your Gmail inbox.
+                </p>
+              </div>
+
+              {/* Primary Action Button */}
+              <button
+                type="submit"
+                disabled={isVerifyingOtp || loginOtp.trim().length !== 6}
+                className="w-full py-3.5 bg-[#18181b] hover:bg-black text-white font-bold text-sm rounded-xl shadow-lg shadow-slate-900/10 hover:shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isVerifyingOtp ? (
+                  <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <span>Verify &amp; Enter Portal</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+
+              {/* Resend and Change Email Links */}
+              <div className="flex items-center justify-between text-xs pt-1">
+                <div>
+                  {otpCountdown > 0 ? (
+                    <span className="text-slate-400">Resend code in <strong className="font-mono text-slate-600">{otpCountdown}s</strong></span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleResendLoginOtp}
+                      disabled={isResendingOtp}
+                      className="font-bold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isResendingOtp ? 'animate-spin' : ''}`} />
+                      <span>Resend OTP Code</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setLoginStep('credentials')}
+                  className="text-slate-500 hover:text-slate-800 underline transition-colors cursor-pointer"
+                >
+                  Change email
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Portal Login Links */}
+          <div className="pt-6 border-t border-slate-100 space-y-3">
+            <div className="text-center space-y-0.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                PORTAL LOGIN LINKS
+              </span>
+              <p className="text-[11px] text-slate-500">
+                Click to switch login link (enter credentials manually):
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {PORTAL_LINKS.map((portal) => {
+                const isActive = currentPortal.id === portal.id;
+                return (
+                  <button
+                    key={portal.id}
+                    type="button"
+                    onClick={() => handleSelectPortal(portal)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      isActive
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/25 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900'
+                    }`}
+                    title={`Switch to ${portal.label} (${portal.path})`}
+                  >
+                    <span className={isActive ? 'text-white' : 'text-amber-500'}>⚡</span>
+                    <span>{portal.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -461,7 +776,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
               ) : (
                 /* STEP 2: Enter OTP & Set New Password */
                 <form onSubmit={handleResetPassword} className="space-y-4">
-                  
+
                   {/* Demo OTP Hint Pill */}
                   {demoOtpHint && (
                     <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs text-blue-700 flex items-center justify-between">
@@ -537,7 +852,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, showToast 
                     >
                       ← Change Email
                     </button>
-                    
+
                     <div className="flex gap-2">
                       <button
                         type="button"

@@ -1,4 +1,4 @@
-import { Student, Course, Batch, Teacher, Employee, Lecture, Invoice, NotificationAnnouncement, AttendanceRecord, AttendanceCorrection, Customer, Appointment, EmailLog, WhatsAppLog, Announcement } from '../types';
+import { Student, Course, Batch, Teacher, Employee, Lecture, Invoice, NotificationAnnouncement, AttendanceRecord, AttendanceCorrection, Customer, Appointment, EmailLog, WhatsAppLog, Announcement, Certificate } from '../types';
 
 export const INITIAL_STUDENTS: Student[] = [
   {
@@ -393,23 +393,28 @@ export const INITIAL_LECTURES: Lecture[] = [
 
 export const INITIAL_INVOICES: Invoice[] = [
   {
-    id: 'INV-SAL-101',
+    id: 'VEL/INV/25-26/0001',
+    invoiceNumber: 'VEL/INV/25-26/0001',
     studentId: 'GUEST-001',
     studentName: 'Sophia Reynolds',
     category: 'Services',
-    clientCompany: 'VIP Gold Salon Guest',
+    clientCompany: 'Vellisii Academy Scholar',
+    clientAddress: 'A Sector, Naharlagun, Papum Pare, Arunachal Pradesh, 791110',
     clientEmail: 'sophia.reynolds@gmail.com',
-    clientPhone: '+91 98765 11223',
+    clientPhone: '+91 98622 24291',
+    clientGstin: '12ABRPW9567A3Z5',
+    placeOfSupply: 'Arunachal Pradesh (12)',
+    reverseCharge: 'No',
     date: '2026-08-01',
-    dueDate: '2026-08-01',
-    subtotal: 12000,
+    dueDate: '2026-08-15',
+    subtotal: 50000,
     taxRate: 18,
-    taxAmount: 2160,
-    amount: 14160,
+    taxAmount: 9000,
+    amount: 59000,
     status: 'Paid',
     items: [
-      { description: 'Balayage Hair Color & Glossing Treatment (Senior Stylist)', hours: 1, rate: 8500, price: 8500 },
-      { description: 'HydraFacial Skin Rejuvenation Therapy', hours: 1, rate: 3500, price: 3500 }
+      { description: 'Advance Cosmetology & Aesthetic Diploma Course Fee', duration: '6 Months', hsnSac: '999293', qty: 1, rate: 35000, price: 35000 },
+      { description: 'Professional Salon & Aesthetic Practical Training Kit', duration: 'Course Duration', hsnSac: '998314', qty: 1, rate: 15000, price: 15000 }
     ]
   },
   {
@@ -757,6 +762,59 @@ export const INITIAL_ANNOUNCEMENTS: Announcement[] = [
     isPinned: false,
     postedBy: 'IT Admin',
     createdAt: '2026-07-18 05:00 PM'
+  }
+];
+
+export const INITIAL_CERTIFICATES: Certificate[] = [
+  {
+    id: 'CERT-001',
+    certificateNumber: 'VA-CERT-2026-001',
+    studentId: 'STU-006',
+    studentName: 'Kenji Takahashi',
+    studentRollNumber: 'V-2025-0012',
+    studentEmail: 'kenji.t@vellisii.edu',
+    courseId: 'CRS-002',
+    courseName: 'Full-Stack Web Engineering',
+    batchId: 'BAT-002',
+    batchName: 'Batch Beta Core',
+    completionDate: '2026-06-01',
+    issueDate: '2026-06-15',
+    grade: 'Distinction (Grade A+)',
+    status: 'Issued',
+    instructorName: 'Alex Rivers',
+    instructorTitle: 'Lead Technical Faculty',
+    directorName: 'Kishan Kumar',
+    directorTitle: 'Managing Director & Head of Academy',
+    institutionName: 'Vellisii Academy & Revive Hub',
+    registrationNumber: 'IMC/DEV-23/2023/547',
+    verificationCode: 'VLS-9284-A1',
+    description: 'Has successfully fulfilled all curriculum, practical lab project implementations, and professional assessment benchmarks with exemplary distinction.',
+    issuedBy: 'Super Admin'
+  },
+  {
+    id: 'CERT-002',
+    certificateNumber: 'VA-CERT-2026-002',
+    studentId: 'STU-001',
+    studentName: 'Sarah Jenkins',
+    studentRollNumber: 'V-2026-8942',
+    studentEmail: 'sarah.j@vellisii.edu',
+    courseId: 'CRS-001',
+    courseName: 'Advanced AI & Deep Learning',
+    batchId: 'BAT-001',
+    batchName: 'Batch A Alpha',
+    completionDate: '2026-07-15',
+    issueDate: '2026-07-20',
+    grade: 'First Class Honors (Grade A)',
+    status: 'Issued',
+    instructorName: 'Prof. Helen Clark',
+    instructorTitle: 'Principal Academic Dean',
+    directorName: 'Kishan Kumar',
+    directorTitle: 'Managing Director & Head of Academy',
+    institutionName: 'Vellisii Academy & Revive Hub',
+    registrationNumber: 'IMC/DEV-23/2023/547',
+    verificationCode: 'VLS-4122-B9',
+    description: 'Has demonstrated mastery over theoretical concepts and applied capstone engineering, fulfilling all institutional certification requirements.',
+    issuedBy: 'Super Admin'
   }
 ];
 

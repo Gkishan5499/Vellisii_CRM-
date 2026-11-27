@@ -209,7 +209,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       case 'Employee':
         return { name: 'Janice Henderson', role: 'Admissions Lead', initial: 'JH', email: 'janice.h@vellisii.edu' };
       default:
-        return { name: 'Kishan Kumar', role: currentRole, initial: 'KC', email: 'kishan143ch@gmail.com' };
+        return { name: 'Vellisii Super Admin', role: currentRole, initial: 'VA', email: 'vellisiiofficial@gmail.com' };
     }
   };
 

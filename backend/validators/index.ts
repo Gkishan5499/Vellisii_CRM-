@@ -9,7 +9,12 @@ export const registerValidator = [
 
 export const loginValidator = [
   body('email').isEmail().withMessage('Please supply a valid email address.'),
-  body('password').notEmpty().withMessage('Password cannot be empty.')
+  body('password').if(body('otp').not().exists()).notEmpty().withMessage('Password cannot be empty.')
+];
+
+export const verifyLoginOtpValidator = [
+  body('email').isEmail().withMessage('Please supply a valid email address.'),
+  body('otp').trim().notEmpty().withMessage('Verification code is required.')
 ];
 
 export const studentValidator = [
